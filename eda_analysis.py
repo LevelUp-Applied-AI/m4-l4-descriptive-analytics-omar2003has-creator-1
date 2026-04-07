@@ -1,12 +1,3 @@
-"""Lab 4 — Descriptive Analytics: Student Performance EDA
-
-Conduct exploratory data analysis on the student performance dataset.
-Produce distribution plots, correlation analysis, hypothesis tests,
-and a written findings report.
-
-Usage:
-    python eda_analysis.py
-"""
 import os
 import pandas as pd
 import numpy as np
@@ -16,101 +7,86 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy import stats
 
-
 def load_and_profile(filepath):
-    """Load the dataset and generate a data profile report.
+    df = pd.read_csv(filepath)
+    
+    df['commute_minutes'] = df['commute_minutes'].fillna(df['commute_minutes'].median())
+    df = df.dropna(subset=['study_hours_weekly'])
 
-    Args:
-        filepath: path to the CSV file (e.g., 'data/student_performance.csv')
-
-    Returns:
-        DataFrame: the loaded dataset
-
-    Side effects:
-        Saves a text profile to output/data_profile.txt containing:
-        - Shape (rows, columns)
-        - Data types for each column
-        - Missing value counts per column
-        - Descriptive statistics for numeric columns
-    """
-    # TODO: Load the dataset and report its shape, data types, missing values,
-    #       and descriptive statistics to output/data_profile.txt
-    pass
-
+    with open("output/data_profile.txt", "w") as f:
+        f.write(f"Dataset Shape: {df.shape}\n\n")
+        f.write("--- Data Types ---\n")
+        f.write(str(df.dtypes) + "\n\n")
+        f.write("--- Missing Values ---\n")
+        f.write(str(df.isnull().sum()) + "\n\n")
+        f.write("--- Descriptive Statistics ---\n")
+        f.write(str(df.describe()) + "\n")
+    
+    return df
 
 def plot_distributions(df):
-    """Create distribution plots for key numeric variables.
+    plt.figure(figsize=(8, 6))
+    sns.histplot(df['gpa'], kde=True, color='teal')
+    plt.title('GPA Distribution Analysis')
+    plt.savefig('output/gpa_distribution.png')
+    plt.close()
 
-    Args:
-        df: pandas DataFrame with the student performance data
+    plt.figure(figsize=(10, 6))
+    sns.boxplot(x='department', y='gpa', data=df, palette='Set2')
+    plt.title('GPA by Department Comparison')
+    plt.savefig('output/gpa_by_department.png')
+    plt.close()
 
-    Returns:
-        None
-
-    Side effects:
-        Saves at least 3 distribution plots (histograms with KDE or box plots)
-        as PNG files in the output/ directory. Each plot should have a
-        descriptive title that states what the distribution reveals.
-    """
-    # TODO: Create distribution plots for numeric columns like GPA,
-    #       study hours, attendance, and commute minutes
-    # TODO: Use histograms with KDE overlay (sns.histplot) or box plots
-    # TODO: Save each plot to the output/ directory
-    pass
-
+    plt.figure(figsize=(8, 6))
+    sns.countplot(x='scholarship', data=df, palette='viridis')
+    plt.title('Scholarship Distribution')
+    plt.xticks(rotation=45)
+    plt.savefig('output/scholarship_distribution.png')
+    plt.close()
 
 def plot_correlations(df):
-    """Analyze and visualize relationships between numeric variables.
+    numeric_df = df.select_dtypes(include=[np.number])
+    corr_matrix = numeric_df.corr()
 
-    Args:
-        df: pandas DataFrame with the student performance data
+    plt.figure(figsize=(10, 8))
+    sns.heatmap(corr_matrix, annot=True, cmap='coolwarm', fmt=".2f")
+    plt.title('Correlation Heatmap')
+    plt.savefig('output/correlation_heatmap.png')
+    plt.close()
 
-    Returns:
-        None
-
-    Side effects:
-        Saves at least one correlation visualization to the output/ directory
-        (e.g., a heatmap, scatter plot, or pair plot).
-    """
-    # TODO: Compute the correlation matrix for numeric columns
-    # TODO: Create a heatmap or scatter plots showing key relationships
-    # TODO: Save the visualization(s) to the output/ directory
-    pass
-
+    plt.figure(figsize=(8, 6))
+    sns.scatterplot(x='study_hours_weekly', y='gpa', data=df, alpha=0.5)
+    plt.title('Study Hours vs GPA')
+    plt.savefig('output/study_vs_gpa_scatter.png')
+    plt.close()
 
 def run_hypothesis_tests(df):
-    """Run statistical tests to validate observed patterns.
+    group_yes = df[df['has_internship'] == 'Yes']['gpa']
+    group_no = df[df['has_internship'] == 'No']['gpa']
+    t_stat, p_val = stats.ttest_ind(group_yes, group_no)
+    
+    mean_diff = group_yes.mean() - group_no.mean()
+    pooled_std = pd.concat([group_yes, group_no]).std()
+    cohen_d = mean_diff / pooled_std
+    
+    print(f"T-statistic: {t_stat:.4f}, P-value: {p_val:.4f}")
+    print(f"Cohen's d: {cohen_d:.4f}")
+    
+    contingency_table = pd.crosstab(df['scholarship'], df['department'])
+    chi2, chi2_p, dof, expected = stats.chi2_contingency(contingency_table)
+    
+    print(f"Chi-Square: {chi2:.4f}, P-value: {chi2_p:.4f}")
 
-    Args:
-        df: pandas DataFrame with the student performance data
-
-    Returns:
-        dict: test results with keys like 'internship_ttest', 'dept_anova',
-              each containing the test statistic and p-value
-
-    Side effects:
-        Prints test results to stdout with interpretation.
-
-    Tests to consider:
-        - t-test: Does GPA differ between students with and without internships?
-        - ANOVA: Does GPA differ across departments?
-        - Correlation test: Is the correlation between study hours and GPA significant?
-    """
-    # TODO: Run at least two hypothesis tests on patterns you observe in the data
-    # TODO: Report the test statistic, p-value, and your interpretation
-    pass
-
+    return {"t_stat": t_stat, "p_val": p_val}
 
 def main():
-    """Orchestrate the full EDA pipeline."""
     os.makedirs("output", exist_ok=True)
 
-    # TODO: Load and profile the dataset
-    # TODO: Generate distribution plots
-    # TODO: Analyze correlations
-    # TODO: Run hypothesis tests
-    # TODO: Write a FINDINGS.md summarizing your analysis
+    df = load_and_profile('data/student_performance.csv')
 
+    plot_distributions(df)
+    plot_correlations(df)
+    run_hypothesis_tests(df)
 
 if __name__ == "__main__":
     main()
